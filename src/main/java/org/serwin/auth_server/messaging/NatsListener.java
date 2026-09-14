@@ -13,9 +13,13 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import org.serwin.auth_server.dto.apikey_dto.CreateApiKeyRequest;
 import org.serwin.auth_server.dto.events_dto.InstanceTokenRequest;
+import org.serwin.auth_server.dto.apikey_dto.CreateApiKeyRequest;
 import org.serwin.auth_server.dto.events_dto.InstanceTokenResponse;
+import org.serwin.auth_server.service.ApiKeyService;
 import org.serwin.auth_server.util.JwtUtil;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -35,6 +39,9 @@ public class NatsListener {
 
     private Dispatcher dispatcher;
 
+    @Autowired
+    private ApiKeyService apiKeyService;
+
     @EventListener(ApplicationReadyEvent.class)
     public void setupListeners() {
         Connection conn = natsService.getConnection();
@@ -49,7 +56,10 @@ public class NatsListener {
                 msg -> log.warn("[NATS] Received message on unhandled default subject={}", msg.getSubject()));
 
         // Current listener: token generation
+        //this has iam in it because we had a separate iam service but we absorbed it in this auth-service,
+        // i didint want to go changing every service that used iam so i let it stay like this 
         addListener(subject("iam.token.generate"), this::handleTokenGenerate);
+        addListener(subject("auth.task.create_api_key"), this::handleApiKeyGenerate);
 
         // Future listeners go here, e.g.:
         // addListener(subject("iam.some.other.event"), this::handleSomeOtherEvent);
@@ -71,6 +81,35 @@ public class NatsListener {
         return String.format("%s.%s", natsPrefix, suffix);
     }
 
+    private void handleApiKeyGenerate(Message msg) {
+        String subject = msg.getSubject();
+        String replyTo = msg.getReplyTo();
+        byte[] messageData = msg.getData();
+
+        if (messageData.length > 0) {
+            log.info("[NATS] [REQUEST] the length of the message is {}",messageData.length);
+        }
+ try {
+            Object reqObject = objectMapper.readValue(msg.getData(), Object.class);
+            CreateApiKeyRequest request = objectMapper.readValue(msg.getData(), CreateApiKeyRequest.class);
+
+            log.info("[NATS] [REQUEST] subject={} user_id={} thisis the full request {}",
+                    subject, msg.getData().toString(),  reqObject);
+
+            String apiKey = apiKeyService.generateApiKey(request.getUserId(),request);
+
+
+            InstanceTokenResponse response = new InstanceTokenResponse(apiKey, null);
+System.out.println("The generated api key: "+apiKey);
+
+            reply(replyTo, response, subject);
+
+        } catch (Exception e) {
+            log.error("[NATS] Failed to process token request", e);
+            reply(replyTo, new InstanceTokenResponse(null, e.getMessage()), subject);
+        }
+
+    }
     private void handleTokenGenerate(Message msg) {
         String subject = msg.getSubject();
         String replyTo = msg.getReplyTo();

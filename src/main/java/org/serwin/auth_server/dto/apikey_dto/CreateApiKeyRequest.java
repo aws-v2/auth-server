@@ -15,4 +15,5 @@ public class CreateApiKeyRequest {
     private String[] allowedActions;
     private String[] allowedResources;
     private String expiresAt; // ISO-8601 format
+    private String userId;
 }
