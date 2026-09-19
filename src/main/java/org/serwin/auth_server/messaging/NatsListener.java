@@ -14,10 +14,14 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.serwin.auth_server.dto.apikey_dto.CreateApiKeyRequest;
+import org.serwin.auth_server.dto.auth_dto.UserDto;
 import org.serwin.auth_server.dto.events_dto.InstanceTokenRequest;
 import org.serwin.auth_server.dto.apikey_dto.CreateApiKeyRequest;
 import org.serwin.auth_server.dto.events_dto.InstanceTokenResponse;
+import org.serwin.auth_server.entities.User;
+import org.serwin.auth_server.repository.UserRepository;
 import org.serwin.auth_server.service.ApiKeyService;
+import org.serwin.auth_server.service.AuthService;
 import org.serwin.auth_server.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,6 +46,9 @@ public class NatsListener {
     @Autowired
     private ApiKeyService apiKeyService;
 
+ 
+    private final AuthService authService;
+
     @EventListener(ApplicationReadyEvent.class)
     public void setupListeners() {
         Connection conn = natsService.getConnection();
@@ -56,8 +63,10 @@ public class NatsListener {
                 msg -> log.warn("[NATS] Received message on unhandled default subject={}", msg.getSubject()));
 
         // Current listener: token generation
-        //this has iam in it because we had a separate iam service but we absorbed it in this auth-service,
-        // i didint want to go changing every service that used iam so i let it stay like this 
+        // this has iam in it because we had a separate iam service but we absorbed it
+        // in this auth-service,
+        // i didint want to go changing every service that used iam so i let it stay
+        // like this
         addListener(subject("iam.token.generate"), this::handleTokenGenerate);
         addListener(subject("auth.task.create_api_key"), this::handleApiKeyGenerate);
 
@@ -87,20 +96,19 @@ public class NatsListener {
         byte[] messageData = msg.getData();
 
         if (messageData.length > 0) {
-            log.info("[NATS] [REQUEST] the length of the message is {}",messageData.length);
+            log.info("[NATS] [REQUEST] the length of the message is {}", messageData.length);
         }
- try {
+        try {
             Object reqObject = objectMapper.readValue(msg.getData(), Object.class);
             CreateApiKeyRequest request = objectMapper.readValue(msg.getData(), CreateApiKeyRequest.class);
 
             log.info("[NATS] [REQUEST] subject={} user_id={} thisis the full request {}",
-                    subject, msg.getData().toString(),  reqObject);
+                    subject, msg.getData().toString(), reqObject);
 
-            String apiKey = apiKeyService.generateApiKey(request.getUserId(),request);
-
+            String apiKey = apiKeyService.generateApiKey(request.getUserId(), request);
 
             InstanceTokenResponse response = new InstanceTokenResponse(apiKey, null);
-System.out.println("The generated api key: "+apiKey);
+            System.out.println("The generated api key: " + apiKey);
 
             reply(replyTo, response, subject);
 
@@ -110,13 +118,14 @@ System.out.println("The generated api key: "+apiKey);
         }
 
     }
+
     private void handleTokenGenerate(Message msg) {
         String subject = msg.getSubject();
         String replyTo = msg.getReplyTo();
         byte[] messageData = msg.getData();
 
         if (messageData.length > 0) {
-            log.info("[NATS] [REQUEST] the length of the message is {}",messageData.length);
+            log.info("[NATS] [REQUEST] the length of the message is {}", messageData.length);
         }
 
         try {
@@ -156,12 +165,20 @@ System.out.println("The generated api key: "+apiKey);
         if (request.getPayload() != null && !request.getPayload().isEmpty()) {
             try {
                 byte[] decoded = Base64.getUrlDecoder().decode(request.getPayload());
+
                 Map<String, Object> payloadClaims = objectMapper.readValue(decoded, Map.class);
                 extraClaims.putAll(payloadClaims);
             } catch (Exception e) {
                 log.error("Failed to decode presigned payload", e);
             }
         }
+
+        String userId = request.getUserID();
+
+        UserDto user = authService.getCurrentUserByid(UUID.fromString(userId));
+        System.out.println(user);
+
+        extraClaims.put("role", user.getRole());
 
         extraClaims.put("correlationId", UUID.randomUUID().toString());
         extraClaims.put("userId", request.getUserID());

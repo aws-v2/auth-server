@@ -2,6 +2,8 @@ package org.serwin.auth_server.dto.auth_dto;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -19,17 +21,19 @@ public class UserDto {
 
  
     private String verificationToken;
+    private String role;
 
     
 
 
  
-    public UserDto(UUID id, String email, boolean mfaEnabled, boolean emailVerified, LocalDateTime createdAt) {
+    public UserDto(UUID id, String email, boolean mfaEnabled, boolean emailVerified, LocalDateTime createdAt, String role) {
         this.id = id;
         this.email = email;
         this.mfaEnabled = mfaEnabled;
         this.emailVerified = emailVerified;
         this.createdAt = createdAt;
+        this.role=role;
     }
 
 

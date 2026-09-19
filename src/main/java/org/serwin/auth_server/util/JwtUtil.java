@@ -6,9 +6,15 @@ import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import lombok.extern.slf4j.Slf4j;
 
+import org.serwin.auth_server.entities.User;
 import org.serwin.auth_server.enums.Role;
+import org.serwin.auth_server.repository.UserRepository;
+import org.serwin.auth_server.service.AuthService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+
+import java.util.UUID;
 
 import javax.crypto.SecretKey;
 
@@ -18,6 +24,8 @@ public class JwtUtil {
 
     @Value("${jwt.secret}")
     private String secret;
+   
+ 
 
     @Value("${jwt.expiration:86400000}") // Default 24h
     private long jwtExpiration;
@@ -30,6 +38,9 @@ public class JwtUtil {
     }
 
     private String createToken(java.util.Map<String, Object> claims, String subject) {
+     
+
+
         return Jwts.builder()
                 .claims(claims)
                 .subject(subject)

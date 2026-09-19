@@ -160,6 +160,7 @@ public class AuthService {
             response.setEmail(user.getEmail());
             response.setMfaEnabled(true);
             response.setMfaRequired(true);
+
             response.setMessage("MFA verification required");
             return response;
         }
@@ -170,6 +171,7 @@ public class AuthService {
         LoginResponse response = new LoginResponse();
         response.setToken(token);
         response.setEmail(user.getEmail());
+        response.setRole(user.getRole());
         response.setMfaEnabled(false);
         response.setMessage("Login successful");
         return response;
@@ -416,6 +418,33 @@ public class AuthService {
         userDto.setEmail(user.getEmail());
         userDto.setMfaEnabled(user.isMfaEnabled());
         userDto.setEmailVerified(user.isEmailVerified());
+        userDto.setCreatedAt(user.getCreatedAt());
+
+
+        // ✅ Only include verification code if NOT verified
+        if (!user.isEmailVerified()) {
+            userDto.setVerificationToken(user.getVerificationToken());
+        }
+
+
+        return userDto;
+    }
+
+        public UserDto getCurrentUserByid(UUID id) {
+        log.debug("Fetching user details for: {}", id);
+
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> {
+                    log.error("User not found when fetching current user: {}", id);
+                    return new RuntimeException("User not found");
+                });
+
+        UserDto userDto = new UserDto();
+        userDto.setId(user.getId());
+        userDto.setEmail(user.getEmail());
+        userDto.setMfaEnabled(user.isMfaEnabled());
+        userDto.setEmailVerified(user.isEmailVerified());
+        userDto.setRole(user.getRole().toString());
         userDto.setCreatedAt(user.getCreatedAt());
 
 

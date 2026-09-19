@@ -1,5 +1,7 @@
 package org.serwin.auth_server.dto.auth_dto;
 
+import org.serwin.auth_server.enums.Role;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -16,4 +18,5 @@ public class LoginResponse {
     private boolean mfaRequired;
     private String qrCode; // For MFA enabling
     private String message;
+    private Role role;
 }
