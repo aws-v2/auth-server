@@ -90,10 +90,11 @@ management:
     prometheus:
       access: unrestricted
   metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
     tags:
-      application: auth-service
-
-
+      application: auth
 
 metrics:
   server:
