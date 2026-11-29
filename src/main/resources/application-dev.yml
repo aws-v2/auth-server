@@ -63,6 +63,9 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 30s
 
+usesendy:
+  api-key: ${DEV_USESENDY_API_KEY:snd_key_5bad02f18291d7c61484820c9ae987d6f34a78dbc09623fb8853d29dd675a905}
+
 eureka:
   client:
     service-url:

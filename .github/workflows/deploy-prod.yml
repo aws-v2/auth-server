@@ -101,7 +101,8 @@ jobs:
               --env PROD_MAIL_PORT=587 \
               --env PROD_MAIL_USERNAME=emqarani@gmail.com \
               --env PROD_MAIL_PASSWORD="cbhs oyci khfa psij" \
-              -e DEV_NATS_PREFIX=prod.v1 \
+              --env PROD_USESENDY_API_KEY=${PROD_USESENDY_API_KEY:your-api-key-here} \
+              --env DEV_NATS_PREFIX=prod.v1 \
               --env EUREKA_SERVER_URL=http://discovery-server-prod:8761/eureka/ \
               --env METRICS_API_KEY=e956807e27669001319d73d3a9f1728a4a1161c79a6a287160c3a73394c05df8 \
 

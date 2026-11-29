@@ -94,6 +94,7 @@ jobs:
               -e STAGING_DATASOURCE_URL=jdbc:postgresql://postgres-staging:5432/auth_db2 \
               -e STAGING_MAIL_HOST=smtp.gmail.com \
               -e STAGING_MAIL_PORT=587 \
+              -e STAGING_MAIL_USE_SENDY=snd_key_5bad02f18291d7c61484820c9ae987d6f34a78dbc09623fb8853d29dd675a905 \
               -e STAGING_MAIL_USERNAME=emqarani@gmail.com \
               -e STAGING_MAIL_PASSWORD="cbhs oyci khfa psij" \
               -e DEV_NATS_PREFIX=staging.v1 \
@@ -101,7 +102,7 @@ jobs:
               -e STAGING_EMAIL_VERIFICATION_ENABLED=false \
               -e METRICS_API_KEY=e956807e27669001319d73d3a9f1728a4a1161c79a6a287160c3a73394c05df8 \
               qarani/auth-server:staging-${{ github.sha }}
-
+# snd_key_5bad02f18291d7c61484820c9ae987d6f34a78dbc09623fb8853d29dd675a905
   open-pr-to-main:
     needs: deploy
     if: github.event_name == 'push'

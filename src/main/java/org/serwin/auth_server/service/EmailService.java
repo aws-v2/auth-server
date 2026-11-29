@@ -1,34 +1,154 @@
 package org.serwin.auth_server.service;
 
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 @Service
-@RequiredArgsConstructor
-@Slf4j
 public class EmailService {
 
-    private final JavaMailSender mailSender;
+    private static final Logger log = LoggerFactory.getLogger(EmailService.class);
+    private static final String SENDY_URL = "https://usesendy.com/api/v1/emails";
+    private static final String JSON_API = "application/vnd.api+json";
 
-    @Value("${spring.mail.username}")
-    private String fromEmail;
+    @Value("${usesendy.api-key}")
+    private String apiKey;
+
+    // Must belong to a verified domain, e.g. "SERWIN <noreply@yourdomain.com>"
+    @Value("${usesendy.from}")
+    private String fromAddress;
 
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
+
+    private final ObjectMapper mapper = new ObjectMapper();
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
+
+    // ------------------------------------------------------------------
+    // Public API
+    // ------------------------------------------------------------------
 
     public void sendVerificationEmail(String toEmail, String verificationToken) {
         log.debug("Preparing verification email for: {}", toEmail);
         String verificationLink = frontendUrl + "/verify-email?token=" + verificationToken;
         String subject = "SERWIN - Email Verification Required";
         String htmlContent = getEmailVerificationTemplate(toEmail, verificationLink);
-        sendHtmlEmail(toEmail, subject, htmlContent);
+        // Stable key per token: a retry of the same verification email won't double-send
+        sendUsesendyEmail(toEmail, subject, htmlContent, "verify-" + verificationToken);
     }
+
+    public void sendPasswordResetEmail(String toEmail, String resetToken) {
+        log.debug("Preparing password reset email for: {}", toEmail);
+        String resetLink = frontendUrl + "/reset-password?token=" + resetToken;
+        String subject = "SERWIN - Password Reset Request";
+        String htmlContent = getPasswordResetTemplate(toEmail, resetLink);
+        sendUsesendyEmail(toEmail, subject, htmlContent, "reset-" + resetToken);
+    }
+
+    /**
+     * Generic send with a random idempotency key.
+     */
+    public String sendUsesendyEmail(String toEmail, String subject, String htmlContent) {
+        return sendUsesendyEmail(toEmail, subject, htmlContent, UUID.randomUUID().toString());
+    }
+
+    /**
+     * Queues an email via Sendy. Returns the job ID on success.
+     */
+    public String sendUsesendyEmail(String toEmail, String subject, String htmlContent, String idempotencyKey) {
+        try {
+            Map<String, Object> attributes = new LinkedHashMap<>();
+            attributes.put("from", fromAddress);
+            attributes.put("to", toEmail);
+            attributes.put("subject", subject.replaceAll("[\\r\\n]+", " "));
+            attributes.put("html", htmlContent);
+            attributes.put("text", htmlToText(htmlContent));
+
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("type", "emails");
+            data.put("attributes", attributes);
+
+            String body = mapper.writeValueAsString(Map.of("data", data));
+            return send(body, idempotencyKey);
+
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Failed to send email to: {} - Subject: {}", toEmail, subject, e);
+            throw new RuntimeException("Failed to send email: " + e.getMessage(), e);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Sendy transport
+    // ------------------------------------------------------------------
+
+    private String send(String body, String idempotencyKey) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(SENDY_URL))
+                .timeout(Duration.ofSeconds(30))
+                .header("Authorization", "Bearer " + apiKey)
+                .header("Idempotency-Key", idempotencyKey)
+                .header("Accept", JSON_API)
+                .header("Content-Type", JSON_API)
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+
+        HttpResponse<String> response =
+                httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+        int status = response.statusCode();
+
+        if (status == 202) {
+            JsonNode json = mapper.readTree(response.body());
+            String jobId = json.path("data").path("id").asText();
+            log.info("Email queued with Sendy, job id={}", jobId);
+            return jobId;
+        }
+
+        if (status == 409 && response.body().contains("recipient_delivery_delayed")) {
+            // No job created, no credit used. Submit again later.
+            log.warn("Sendy: recipient delivery delayed, try again later. {}", response.body());
+            throw new IllegalStateException("recipient_delivery_delayed");
+        }
+
+        log.error("Sendy error {}: {}", status, response.body());
+        throw new RuntimeException("Sendy returned HTTP " + status + ": " + response.body());
+    }
+
+    /**
+     * Crude plain-text fallback: drops <style>/<head> blocks, turns links into "text (url)",
+     * strips remaining tags.
+     */
+    private String htmlToText(String html) {
+        return html
+                .replaceAll("(?is)<(head|style)[^>]*>.*?</\\1>", "")
+                .replaceAll("(?is)<a[^>]*href=\"([^\"]*)\"[^>]*>(.*?)</a>", "$2 ($1)")
+                .replaceAll("(?i)</(p|div|h1)>", "\n")
+                .replaceAll("<[^>]+>", "")
+                .replace("&copy;", "(c)")
+                .replaceAll("[ \\t]+", " ")
+                .replaceAll("\\n\\s*\\n+", "\n\n")
+                .trim();
+    }
+
+    // ------------------------------------------------------------------
+    // HTML templates (unchanged)
+    // ------------------------------------------------------------------
 
     private String getEmailVerificationTemplate(String email, String verificationLink) {
         return """
@@ -63,14 +183,6 @@ public class EmailService {
             """.formatted(email, verificationLink);
     }
 
-    public void sendPasswordResetEmail(String toEmail, String resetToken) {
-        log.debug("Preparing password reset email for: {}", toEmail);
-        String resetLink = frontendUrl + "/reset-password?token=" + resetToken;
-        String subject = "SERWIN - Password Reset Request";
-        String htmlContent = getPasswordResetTemplate(toEmail, resetLink);
-        sendHtmlEmail(toEmail, subject, htmlContent);
-    }
-
     private String getPasswordResetTemplate(String email, String resetLink) {
         return """
             <!DOCTYPE html>
@@ -103,24 +215,4 @@ public class EmailService {
             </html>
             """.formatted(email, resetLink);
     }
-
-    public void sendHtmlEmail(String toEmail, String subject, String htmlContent) {
-        try {
-            log.debug("Sending email to: {} with subject: {}", toEmail, subject);
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-
-            helper.setFrom(fromEmail);
-            helper.setTo(toEmail);
-            helper.setSubject(subject);
-            helper.setText(htmlContent, true);
-
-            mailSender.send(message);
-            log.info("Email sent successfully to: {} - Subject: {}", toEmail, subject);
-        } catch (MessagingException e) {
-            log.error("Failed to send email to: {} - Subject: {} - Error: {}", toEmail, subject, e.getMessage(), e);
-            throw new RuntimeException("Failed to send email: " + e.getMessage(), e);
-        }
-    }
-
 }
