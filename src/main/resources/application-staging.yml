@@ -83,6 +83,14 @@ eureka:
     instance-id: ${spring.application.name}:${server.port}
     lease-renewal-interval-in-seconds: 30
     lease-expiration-duration-in-seconds: 90
+mailjet:
+  api-key: ${STAGING_MAILJET_API_KEY:2caf24a243fa51167eab6192437a0b32}
+  secret-key: ${STAGING_MAILJET_SECRET_KEY:77259903569975e4e206ecd8e8400cab}
+  from-email: ${STAGING_MAILJET_FROM_EMAIL:emqarani@gmail.com}
+  from-name: ${STAGING_MAILJET_FROM_NAME:Serwin Auth Service}
+  frontend-url: ${STAGING_MAILJET_FRONTEND_URL:http://localhost:5173}
+  
+
 
 
 management:

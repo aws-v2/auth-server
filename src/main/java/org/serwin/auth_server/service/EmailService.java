@@ -4,10 +4,12 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -20,17 +22,21 @@ import org.springframework.stereotype.Service;
 public class EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailService.class);
-    private static final String SENDY_URL = "https://usesendy.com/api/v1/emails";
-    private static final String JSON_API = "application/vnd.api+json";
+    private static final String MAILJET_URL = "https://api.mailjet.com/v3.1/send";
 
-    @Value("${usesendy.api-key}")
-    private String apiKey;
+    @Value("${mailjet.api-key}")
+    private String apiKey;          // public key
 
-    // Must belong to a verified domain, e.g. "SERWIN <noreply@yourdomain.com>"
-    @Value("${usesendy.from}")
-    private String fromAddress;
+    @Value("${mailjet.secret-key}")
+    private String secretKey;       // private key
 
-    @Value("${app.frontend.url:http://localhost:5173}")
+    @Value("${mailjet.from-email}")
+    private String fromEmail;       // must be a validated sender in Mailjet
+
+    @Value("${mailjet.from-name:SERWIN}")
+    private String fromName;
+
+    @Value("${mailjet.frontend-url:http://localhost:5173}")
     private String frontendUrl;
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -39,7 +45,7 @@ public class EmailService {
             .build();
 
     // ------------------------------------------------------------------
-    // Public API
+    // Public API (same signatures as before)
     // ------------------------------------------------------------------
 
     public void sendVerificationEmail(String toEmail, String verificationToken) {
@@ -47,64 +53,53 @@ public class EmailService {
         String verificationLink = frontendUrl + "/verify-email?token=" + verificationToken;
         String subject = "SERWIN - Email Verification Required";
         String htmlContent = getEmailVerificationTemplate(toEmail, verificationLink);
-        // Stable key per token: a retry of the same verification email won't double-send
-        sendUsesendyEmail(toEmail, subject, htmlContent, "verify-" + verificationToken);
+        sendMailjetEmail(toEmail, subject, htmlContent);
     }
 
     public void sendPasswordResetEmail(String toEmail, String resetToken) {
         log.debug("Preparing password reset email for: {}", toEmail);
-        String resetLink = frontendUrl + "/reset-password?token=" + resetToken;
+        String resetLink = frontendUrl + "/auth/reset-password?token=" + resetToken;
         String subject = "SERWIN - Password Reset Request";
         String htmlContent = getPasswordResetTemplate(toEmail, resetLink);
-        sendUsesendyEmail(toEmail, subject, htmlContent, "reset-" + resetToken);
+        sendMailjetEmail(toEmail, subject, htmlContent);
     }
 
     /**
-     * Generic send with a random idempotency key.
+     * Sends an email via Mailjet. Returns the Mailjet MessageID.
      */
-    public String sendUsesendyEmail(String toEmail, String subject, String htmlContent) {
-        return sendUsesendyEmail(toEmail, subject, htmlContent, UUID.randomUUID().toString());
-    }
-
-    /**
-     * Queues an email via Sendy. Returns the job ID on success.
-     */
-    public String sendUsesendyEmail(String toEmail, String subject, String htmlContent, String idempotencyKey) {
+    public String sendMailjetEmail(String toEmail, String subject, String htmlContent) {
         try {
-            Map<String, Object> attributes = new LinkedHashMap<>();
-            attributes.put("from", fromAddress);
-            attributes.put("to", toEmail);
-            attributes.put("subject", subject.replaceAll("[\\r\\n]+", " "));
-            attributes.put("html", htmlContent);
-            attributes.put("text", htmlToText(htmlContent));
+            Map<String, Object> message = new LinkedHashMap<>();
+            message.put("From", Map.of("Email", fromEmail, "Name", fromName));
+            message.put("To", List.of(Map.of("Email", toEmail)));
+            message.put("Subject", subject.replaceAll("[\\r\\n]+", " "));
+            message.put("TextPart", htmlToText(htmlContent));
+            message.put("HTMLPart", htmlContent);
 
-            Map<String, Object> data = new LinkedHashMap<>();
-            data.put("type", "emails");
-            data.put("attributes", attributes);
-
-            String body = mapper.writeValueAsString(Map.of("data", data));
-            return send(body, idempotencyKey);
+            String body = mapper.writeValueAsString(Map.of("Messages", List.of(message)));
+            return send(body);
 
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
             log.error("Failed to send email to: {} - Subject: {}", toEmail, subject, e);
-            throw new RuntimeException("Failed to send email: " + e.getMessage(), e);
+            throw new RuntimeException("Failed to send email: " + e, e);
         }
     }
 
     // ------------------------------------------------------------------
-    // Sendy transport
+    // Mailjet transport
     // ------------------------------------------------------------------
 
-    private String send(String body, String idempotencyKey) throws Exception {
+    private String send(String body) throws Exception {
+        String credentials = Base64.getEncoder()
+                .encodeToString((apiKey + ":" + secretKey).getBytes(StandardCharsets.UTF_8));
+
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(SENDY_URL))
+                .uri(URI.create(MAILJET_URL))
                 .timeout(Duration.ofSeconds(30))
-                .header("Authorization", "Bearer " + apiKey)
-                .header("Idempotency-Key", idempotencyKey)
-                .header("Accept", JSON_API)
-                .header("Content-Type", JSON_API)
+                .header("Authorization", "Basic " + credentials)
+                .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
 
@@ -112,28 +107,23 @@ public class EmailService {
                 httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
         int status = response.statusCode();
+        JsonNode json = mapper.readTree(response.body());
 
-        if (status == 202) {
-            JsonNode json = mapper.readTree(response.body());
-            String jobId = json.path("data").path("id").asText();
-            log.info("Email queued with Sendy, job id={}", jobId);
-            return jobId;
+        if (status == 200) {
+            JsonNode msg = json.path("Messages").path(0);
+            if ("success".equalsIgnoreCase(msg.path("Status").asText())) {
+                String messageId = msg.path("To").path(0).path("MessageID").asText();
+                log.info("Email sent via Mailjet, MessageID={}", messageId);
+                return messageId;
+            }
         }
 
-        if (status == 409 && response.body().contains("recipient_delivery_delayed")) {
-            // No job created, no credit used. Submit again later.
-            log.warn("Sendy: recipient delivery delayed, try again later. {}", response.body());
-            throw new IllegalStateException("recipient_delivery_delayed");
-        }
-
-        log.error("Sendy error {}: {}", status, response.body());
-        throw new RuntimeException("Sendy returned HTTP " + status + ": " + response.body());
+        // 4xx/5xx or a per-message error: the details are in the body
+        log.error("Mailjet error {}: {}", status, response.body());
+        throw new RuntimeException("Mailjet returned HTTP " + status + ": " + response.body());
     }
 
-    /**
-     * Crude plain-text fallback: drops <style>/<head> blocks, turns links into "text (url)",
-     * strips remaining tags.
-     */
+    /** Crude plain-text fallback for the TextPart. */
     private String htmlToText(String html) {
         return html
                 .replaceAll("(?is)<(head|style)[^>]*>.*?</\\1>", "")
@@ -147,10 +137,11 @@ public class EmailService {
     }
 
     // ------------------------------------------------------------------
-    // HTML templates (unchanged)
+    // HTML templates: keep your existing getEmailVerificationTemplate(...)
+    // and getPasswordResetTemplate(...) methods here, unchanged.
     // ------------------------------------------------------------------
 
-    private String getEmailVerificationTemplate(String email, String verificationLink) {
+        private String getEmailVerificationTemplate(String email, String verificationLink) {
         return """
             <!DOCTYPE html>
             <html>
