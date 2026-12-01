@@ -58,8 +58,14 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-
+         <dependency>
+        <groupId>com.stripe</groupId>
+        <artifactId>stripe-java</artifactId>
+        <version>29.0.0</version>
+    </dependency>
         </dependencies>
+
+   
     </dependencyManagement>
 
     <!-- ===================== -->

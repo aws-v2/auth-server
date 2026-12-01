@@ -107,6 +107,8 @@ jobs:
               -e STAGING_MAILJET_SECRET_KEY=77259903569975e4e206ecd8e8400cab \
               -e STAGING_MAILJET_FROM_EMAIL=emqarani@gmail.com \
               -e STAGING_MAILJET_FROM_NAME=Serwin Auth Service \
+              -e STRIPE_SECRET_KEY= stripe_key \
+              -e STRIPE_WEBHOOK_SECRET= stripe_webhook_secret \
               -e STAGING_MAILJET_FRONTEND_URL=http://localhost:45173 \
               qarani/auth-server:staging-${{ github.sha }}
 # snd_key_5bad02f18291d7c61484820c9ae987d6f34a78dbc09623fb8853d29dd675a905

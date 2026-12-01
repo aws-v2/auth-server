@@ -136,3 +136,10 @@ logging:
 scheduled:
   token-cleanup:
     cron: "0 0 * * * *" # Every hour
+
+
+
+
+stripe:
+  secret-key: ${STRIPE_SECRET_KEY}          # sk_test_...
+  webhook-secret: ${STRIPE_WEBHOOK_SECRET}  # whsec_...
