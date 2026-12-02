@@ -160,7 +160,7 @@ public class AuthService {
             response.setEmail(user.getEmail());
             response.setMfaEnabled(true);
             response.setMfaRequired(true);
-
+            response.setBillingEnabled(user.isBillingVerified());
             response.setMessage("MFA verification required");
             return response;
         }
@@ -425,6 +425,11 @@ public class AuthService {
         if (!user.isEmailVerified()) {
             userDto.setVerificationToken(user.getVerificationToken());
         }
+
+        if(user.isBillingVerified()){
+            userDto.setBillingEnabled(true);    
+        }
+
 
 
         return userDto;

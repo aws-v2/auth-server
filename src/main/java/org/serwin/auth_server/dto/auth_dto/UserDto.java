@@ -22,7 +22,7 @@ public class UserDto {
  
     private String verificationToken;
     private String role;
-
+    private boolean billingEnabled;
     
 
 

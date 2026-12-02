@@ -58,4 +58,11 @@ private String email;
     protected void onCreate() {
         createdAt = java.time.LocalDateTime.now();
     }
+
+
+    @Column(name = "stripe_customer_id", unique = true, length = 64)
+private String stripeCustomerId;
+
+@Column(name = "billing_verified", nullable = false)
+private boolean billingVerified = false;
 }

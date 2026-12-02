@@ -19,4 +19,5 @@ public class LoginResponse {
     private String qrCode; // For MFA enabling
     private String message;
     private Role role;
+    private boolean billingEnabled;
 }
