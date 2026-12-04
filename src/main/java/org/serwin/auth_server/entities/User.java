@@ -21,7 +21,7 @@ import org.serwin.auth_server.enums.Role;
 public class User {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    // @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
 @Column(unique = true, nullable = false)
@@ -58,4 +58,11 @@ private String email;
     protected void onCreate() {
         createdAt = java.time.LocalDateTime.now();
     }
+
+
+    @Column(name = "stripe_customer_id", unique = true, length = 64)
+private String stripeCustomerId;
+
+@Column(name = "billing_verified", nullable = false)
+private boolean billingVerified = false;
 }

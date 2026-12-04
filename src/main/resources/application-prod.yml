@@ -4,6 +4,7 @@ server:
   compression:
     enabled: true
     mime-types: application/json,application/xml,text/html,text/xml,text/plain
+  address: 0.0.0.0
 
 frontend:
   url: ${PROD_FRONTEND_URL}
@@ -16,10 +17,16 @@ nats:
   url: ${PROD_NATS_URL}
   username: ${PROD_NATS_USERNAME}
   password: ${PROD_NATS_PASSWORD}
+  prefix: ${PROD_NATS_PREFIX:prod.v1}
+
 app:
   email-verification-enabled: ${PROD_EMAIL_VERIFICATION_ENABLED:false}
 
-  
+system-user:
+  email: ${PROD_SYSTEM_USER_EMAIL:system@internal.local}
+  password: ${PROD_SYSTEM_USER_PASSWORD:change-me}
+  id: ${PROD_SYSTEM_USER_ID:00000000-0000-0000-0000-000000000000}
+
 spring:
   application:
     name: auth-service
@@ -59,7 +66,8 @@ spring:
             enable: true
   lifecycle:
     timeout-per-shutdown-phase: 30s
-
+usesendy:
+  api-key: ${PROD_USESENDY_API_KEY:your-api-key-here}
 eureka:
   client:
     service-url:
@@ -72,23 +80,32 @@ eureka:
     lease-renewal-interval-in-seconds: 30
     lease-expiration-duration-in-seconds: 90
 
+
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,prometheus
+        include: health,info,prometheus
   endpoint:
     health:
-      show-details: when-authorized
+      show-details: always
+    prometheus:
+      access: unrestricted
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+    tags:
+      application: auth
 
-  health:
-    mail:
-      enabled: false  
 
-  prometheus:
-    metrics:
-      export:
-        enabled: true
+
+metrics:
+  server:
+    port: 7081
+    api-key: ${METRICS_API_KEY:e956807e27669001319d73d3a9f1728a4a1161c79a6a287160c3a73394c05df8}
+
+
 
 logging:
   level:
