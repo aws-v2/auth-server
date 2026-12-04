@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface SavedPaymentMethodRepository extends JpaRepository<SavedPaymentMethod, Long> {
+public interface SavedPaymentMethodRepository extends JpaRepository<SavedPaymentMethod, UUID> {
 
     List<SavedPaymentMethod> findByUserIdOrderByCreatedAtDesc(UUID userId);
 
