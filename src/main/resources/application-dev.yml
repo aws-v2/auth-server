@@ -15,7 +15,7 @@ jwt:
   expiration: ${JWT_SECRET_EXPIRATION:86400000}
 
 nats:
-  url: ${DEV_NATS_URL:nats://localhost:4222}
+  url: ${DEV_NATS_URL:nats://localhost:6422}
   username: ${DEV_NATS_USERNAME:auth-server}
   password: ${DEV_NATS_PASSWORD:auth-secret}
   prefix: ${DEV_NATS_PREFIX:dev.v1}
