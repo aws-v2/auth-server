@@ -13,6 +13,8 @@ public class StripeConfig {
 
     @PostConstruct
     void init() {
+
+        
         Stripe.apiKey = secretKey;
     }
 }

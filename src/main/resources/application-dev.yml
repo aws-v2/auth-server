@@ -130,9 +130,8 @@ scheduled:
 
 
 
-
-
+ 
 
 stripe:
-  secret-key: ${STRIPE_SECRET_KEY:pk_test_51PzZWJG5En8lSQOTv9qDbD17j1J8mYYPmadkVA4k0sEn9LBIsAg7E3h1E8U4quzt0yUZMzYIApOY3rMsfSHb5USI00kxONODFX}          # sk_test_...
+  secret-key: ${STRIPE_SECRET_KEY:sk_test_51PzZWJG5En8lSQOTbxwYgMdzOEh96noGe5oetC4AplZk3lgLyLgJstpywkcCclw8eKtSq9JajX5u6GMNJuB0vwfR00ipU8drwu}          # sk_test_...
   webhook-secret: ${STRIPE_WEBHOOK_SECRET:sk_test_51PzZWJG5En8lSQOTbxwYgMdzOEh96noGe5oetC4AplZk3lgLyLgJstpywkcCclw8eKtSq9JajX5u6GMNJuB0vwfR00ipU8drwu}  # whsec_...

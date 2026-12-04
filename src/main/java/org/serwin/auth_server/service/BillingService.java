@@ -13,22 +13,25 @@ import com.stripe.param.SetupIntentRetrieveParams;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import org.serwin.auth_server.dto.billing_dto.InvoiceResponse;
 import org.serwin.auth_server.dto.billing_dto.PaymentMethodResponse;
 import org.serwin.auth_server.entities.SavedPaymentMethod;
 import org.serwin.auth_server.entities.User;
+import org.serwin.auth_server.messaging.NatsService;
 // import org.serwin.auth_server.dto.billing.PaymentMethodResponse;
 // import org.serwin.auth_server.entity.SavedPaymentMethod;
 // import org.serwin.auth_server.entity.User;
 import org.serwin.auth_server.exception.BillingException;
 import org.serwin.auth_server.repository.SavedPaymentMethodRepository;
 import org.serwin.auth_server.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import com.stripe.exception.StripeException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -38,6 +41,10 @@ public class BillingService {
 
     private final UserRepository userRepository;
     private final SavedPaymentMethodRepository paymentMethodRepository;
+    private final NatsService natsService;
+
+    @Value("${nats.prefix}")
+    private String natsPrefix;
 
     /**
      * Step 1: create (or reuse) the Stripe customer, then create a SetupIntent
@@ -183,5 +190,38 @@ public class BillingService {
             user.setBillingVerified(true);
             userRepository.save(user);
         }
+    }
+    @Transactional(readOnly = true)
+    public List<InvoiceResponse> listInvoices(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        String subject = String.format("%s.auth.billing.all_invoices", natsPrefix);
+        InvoiceResponse[] invoices = natsService.request(
+                subject,
+                Map.of("user_id", user.getId().toString()),
+                InvoiceResponse[].class);
+
+        if (invoices == null) {
+            throw new BillingException("Could not load invoices", HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+        return List.of(invoices);
+    }
+
+    @Transactional(readOnly = true)
+    public InvoiceResponse getInvoice(String email, String invoiceId) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        String subject = String.format("%s.auth.billing.invoice", natsPrefix);
+        InvoiceResponse invoice = natsService.request(
+                subject,
+                Map.of("invoice_id", invoiceId, "user_id", user.getId().toString()),
+                InvoiceResponse.class);
+
+        if (invoice == null) {
+            throw new BillingException("Could not load invoice", HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+        return invoice;
     }
 }

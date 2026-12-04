@@ -43,3 +43,25 @@ public class SavedPaymentMethod {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 }
+
+
+
+
+
+
+// CREATE TABLE payment_methods (
+//     id            UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+//     user_id       UUID         NOT NULL,
+//     stripe_pm_id  VARCHAR(64)  NOT NULL,
+//     brand         VARCHAR(20)  NOT NULL,
+//     last4         VARCHAR(4)   NOT NULL,
+//     exp_month     INTEGER      NOT NULL,
+//     exp_year      INTEGER      NOT NULL,
+//     is_default    BOOLEAN      NOT NULL DEFAULT TRUE,
+//     created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+
+//     CONSTRAINT uq_pm_stripe_pm_id UNIQUE (stripe_pm_id),
+//     CONSTRAINT fk_pm_user FOREIGN KEY (user_id) REFERENCES users (id)
+// );
+
+// CREATE INDEX idx_pm_user ON payment_methods (user_id);

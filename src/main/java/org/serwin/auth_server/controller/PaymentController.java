@@ -46,4 +46,13 @@ public class PaymentController {
     public ResponseEntity<List<PaymentMethodResponse>> listPaymentMethods(Authentication auth) {
         return ResponseEntity.ok(billingService.list(auth.getName()));
     }
+
+    @GetMapping("/invoices")
+    public ResponseEntity<List<InvoiceResponse>> listInvoices(Authentication auth) {
+        return ResponseEntity.ok(billingService.listInvoices(auth.getName()));
+    }
+    @GetMapping ("/invoices/{invoiceId}")
+    public ResponseEntity<InvoiceResponse> getInvoice(Authentication auth, @PathVariable String invoiceId) {
+        return ResponseEntity.ok(billingService.getInvoice(auth.getName(), invoiceId));
+    }
 }
