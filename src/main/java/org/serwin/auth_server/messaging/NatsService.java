@@ -68,10 +68,10 @@ public class NatsService {
      * High-level publish method using the standardized scheme:
      * <env>.auth.v1.<domain>.<action>
      */
-    public void publish(String subj, Object payload) {
+    public boolean publish(String subj, Object payload) {
         if (natsConnection == null || natsConnection.getStatus() != Connection.Status.CONNECTED) {
             log.warn("NATS not connected, skipping publish to domain: {}", natsPrefix+subj);
-            return;
+            return false;
         }
         log.debug("Publishing event to subject: {} ", subj);
         String subject = String.format("%s",subj);
@@ -79,8 +79,10 @@ public class NatsService {
             String json = objectMapper.writeValueAsString(payload);
             natsConnection.publish(subject, json.getBytes());
             log.debug("Published NATS event to subject: {}", subject);
+            return true;
         } catch (Exception e) {
             log.error("Failed to publish to subject {}: {}", subject, e.getMessage());
+            return false;
         }
     }
 

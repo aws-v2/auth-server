@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import org.serwin.auth_server.dto.billing_dto.*;
+import org.serwin.auth_server.service.BillingInvoiceService;
 import org.serwin.auth_server.service.BillingService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -23,6 +24,7 @@ import java.util.List;
 public class PaymentController {
 
     private final BillingService billingService;
+    private final BillingInvoiceService billingInvoiceService;
 
     /** Step 1 of card save: returns a SetupIntent client secret for Stripe.js. */
     @PostMapping("/card/setup-intent")
@@ -51,6 +53,12 @@ public class PaymentController {
     public ResponseEntity<List<InvoiceResponse>> listInvoices(Authentication auth) {
         return ResponseEntity.ok(billingService.listInvoices(auth.getName()));
     }
+
+    @PostMapping("/invoices")
+    public ResponseEntity<List<GeneratedInvoice>> requestInvoice(Authentication auth) {
+        return ResponseEntity.ok(billingInvoiceService.requestInvoice(auth.getName()));
+    }
+
     @GetMapping ("/invoices/{invoiceId}")
     public ResponseEntity<InvoiceResponse> getInvoice(Authentication auth, @PathVariable String invoiceId) {
         return ResponseEntity.ok(billingService.getInvoice(auth.getName(), invoiceId));

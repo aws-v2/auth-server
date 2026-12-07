@@ -15,6 +15,7 @@ import org.serwin.auth_server.dto.events_dto.TenantCreatedEvent;
 import org.serwin.auth_server.entities.PasswordResetToken;
 import org.serwin.auth_server.entities.User;
 import org.serwin.auth_server.enums.Role;
+import org.serwin.auth_server.enums.BillingCycle;
 import org.serwin.auth_server.messaging.NatsService;
 import org.serwin.auth_server.repository.PasswordResetTokenRepository;
 import org.serwin.auth_server.repository.UserRepository;
@@ -45,7 +46,7 @@ public class AuthService {
     private final NatsService natsService;
 
     @Value("${app.email-verification-enabled:true}")
-    private String emailVerificationEnabled;
+    private String emailVerificationEnabled = "true";
 
     @Value("${spring.profiles.active}")
     private String activeProfile;
@@ -77,7 +78,7 @@ public class AuthService {
 
         if(request.getEmail().contains("@serwin.com")){
             user.setRole(Role.ADMIN);
-        }else if(HeaderUtils.getHeader("X-Request-Source").equals("web-gamelift")){
+        }else if("web-gamelift".equals(HeaderUtils.getHeader("X-Request-Source"))){
             user.setRole(Role.GAMER);
         }
         else{
@@ -90,6 +91,11 @@ public class AuthService {
         user.setEmailVerified(false);
         user.setVerificationToken(verificationToken);
         user.setId(UUID.randomUUID());
+        BillingCycle billingCycle = request.getBillingCycle() == null
+                ? BillingCycle.WEEKLY
+                : request.getBillingCycle();
+        user.setBillingCycle(billingCycle);
+        user.setNextBillingAt(billingCycle.nextAfter(java.time.LocalDateTime.now()));
         userRepository.save(user);
         log.info("User (Tenant) created successfully with email: {}", request.getEmail());
 
@@ -136,6 +142,7 @@ public class AuthService {
         response.setToken(token);
         response.setEmail(user.getEmail());
         response.setMfaEnabled(false);
+        response.setBillingCycle(billingCycle.name());
         response.setMessage("Registration successful. Please check your email to verify your account.");
         return response;
     }
@@ -173,6 +180,7 @@ public class AuthService {
         response.setEmail(user.getEmail());
         response.setRole(user.getRole());
         response.setMfaEnabled(false);
+        response.setBillingCycle(user.getBillingCycle().name());
         response.setMessage("Login successful");
         return response;
     }
@@ -419,6 +427,7 @@ public class AuthService {
         userDto.setMfaEnabled(user.isMfaEnabled());
         userDto.setEmailVerified(user.isEmailVerified());
         userDto.setCreatedAt(user.getCreatedAt());
+        userDto.setBillingCycle(user.getBillingCycle().name());
 
 
         // ✅ Only include verification code if NOT verified
@@ -451,6 +460,7 @@ public class AuthService {
         userDto.setEmailVerified(user.isEmailVerified());
         userDto.setRole(user.getRole().toString());
         userDto.setCreatedAt(user.getCreatedAt());
+        userDto.setBillingCycle(user.getBillingCycle().name());
 
 
         // ✅ Only include verification code if NOT verified

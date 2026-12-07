@@ -1,6 +1,7 @@
 package org.serwin.auth_server.messaging;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import io.nats.client.Connection;
 import io.nats.client.Dispatcher;
 import io.nats.client.Message;
@@ -22,6 +23,7 @@ import org.serwin.auth_server.entities.User;
 import org.serwin.auth_server.repository.UserRepository;
 import org.serwin.auth_server.service.ApiKeyService;
 import org.serwin.auth_server.service.AuthService;
+import org.serwin.auth_server.service.BillingInvoiceService;
 import org.serwin.auth_server.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -48,6 +50,7 @@ public class NatsListener {
 
  
     private final AuthService authService;
+    private final BillingInvoiceService billingInvoiceService;
 
     @EventListener(ApplicationReadyEvent.class)
     public void setupListeners() {
@@ -69,6 +72,7 @@ public class NatsListener {
         // like this
         addListener(subject("iam.token.generate"), this::handleTokenGenerate);
         addListener(subject("auth.task.create_api_key"), this::handleApiKeyGenerate);
+        addListener(subject("auth.billing.invoice_paid"), this::handleInvoicePaid);
 
         // Future listeners go here, e.g.:
         // addListener(subject("iam.some.other.event"), this::handleSomeOtherEvent);
@@ -98,6 +102,7 @@ public class NatsListener {
         if (messageData.length > 0) {
             log.info("[NATS] [REQUEST] the length of the message is {}", messageData.length);
         }
+
         try {
             Object reqObject = objectMapper.readValue(msg.getData(), Object.class);
             CreateApiKeyRequest request = objectMapper.readValue(msg.getData(), CreateApiKeyRequest.class);
@@ -117,6 +122,19 @@ public class NatsListener {
             reply(replyTo, new InstanceTokenResponse(null, e.getMessage()), subject);
         }
 
+    }
+
+    private void handleInvoicePaid(Message msg) {
+        try {
+            JsonNode payload = objectMapper.readTree(msg.getData());
+            String invoiceId = payload.path("invoice_id").asText();
+            if (invoiceId.isBlank()) {
+                throw new IllegalArgumentException("invoice_id is required");
+            }
+            billingInvoiceService.markInvoicePaid(invoiceId);
+        } catch (Exception e) {
+            log.error("Failed to process paid invoice event", e);
+        }
     }
 
     private void handleTokenGenerate(Message msg) {

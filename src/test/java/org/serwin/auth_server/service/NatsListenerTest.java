@@ -39,7 +39,7 @@ class NatsListenerTest {
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(natsListener, "env", "dev");
+        ReflectionTestUtils.setField(natsListener, "natsPrefix", "dev.v1");
     }
 
     // ── helper: capture and invoke the dispatcher's MessageHandler ────────────
@@ -96,40 +96,41 @@ class NatsListenerTest {
 
             natsListener.setupListeners();
 
-            verify(dispatcher).subscribe("dev.lambda.v1.apikey.resolve");
-            verify(dispatcher).subscribe("dev.auth.v1.apikey.resolve");
+            verify(dispatcher).subscribe("dev.v1.iam.token.generate", any(io.nats.client.MessageHandler.class));
+            verify(dispatcher).subscribe("dev.v1.auth.task.create_api_key", any(io.nats.client.MessageHandler.class));
         }
 
         @Test
         void lambdaSubject_embedsEnvPrefix() {
-            ReflectionTestUtils.setField(natsListener, "env", "prod");
+            ReflectionTestUtils.setField(natsListener, "natsPrefix", "prod.v1");
             when(natsService.getConnection()).thenReturn(connection);
             when(connection.createDispatcher(any())).thenReturn(dispatcher);
 
             natsListener.setupListeners();
 
-            verify(dispatcher).subscribe("prod.lambda.v1.apikey.resolve");
+            verify(dispatcher).subscribe("prod.v1.iam.token.generate", any(io.nats.client.MessageHandler.class));
         }
 
         @Test
         void authSubject_embedsEnvPrefix() {
-            ReflectionTestUtils.setField(natsListener, "env", "staging");
+            ReflectionTestUtils.setField(natsListener, "natsPrefix", "staging.v1");
             when(natsService.getConnection()).thenReturn(connection);
             when(connection.createDispatcher(any())).thenReturn(dispatcher);
 
             natsListener.setupListeners();
 
-            verify(dispatcher).subscribe("staging.auth.v1.apikey.resolve");
+            verify(dispatcher).subscribe("staging.v1.auth.task.create_api_key", any(io.nats.client.MessageHandler.class));
         }
 
         @Test
-        void exactlyTwoSubscriptions_noExtras() {
+        void subscriptions_includePaidInvoiceUpdates() {
             when(natsService.getConnection()).thenReturn(connection);
             when(connection.createDispatcher(any())).thenReturn(dispatcher);
 
             natsListener.setupListeners();
 
-            verify(dispatcher, times(2)).subscribe(anyString());
+            verify(dispatcher, times(3)).subscribe(anyString(), any(io.nats.client.MessageHandler.class));
+            verify(dispatcher).subscribe("dev.v1.auth.billing.invoice_paid", any(io.nats.client.MessageHandler.class));
         }
 
         @Test
