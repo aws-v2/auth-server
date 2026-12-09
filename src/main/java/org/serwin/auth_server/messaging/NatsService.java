@@ -90,7 +90,7 @@ public class NatsService {
      * Synchronous request-reply method.
      */
     public <T> T request(String subject, Object payload, Class<T> responseType) {
-        log.warn("---> {}", subject);
+        log.warn("---> {} with this payload {}",  subject, payload);
         if (natsConnection == null || natsConnection.getStatus() != Connection.Status.CONNECTED) {
             log.warn("NATS not connected, skipping request to subject: {}", subject);
             return null;
