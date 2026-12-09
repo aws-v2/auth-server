@@ -3,12 +3,23 @@ package org.serwin.auth_server.service;
 import com.google.zxing.WriterException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.serwin.auth_server.dto.*;
+// import org.serwin.auth_server.dto.;
+import org.serwin.auth_server.dto.auth_dto.ForgotPasswordRequest;
+import org.serwin.auth_server.dto.auth_dto.LoginRequest;
+import org.serwin.auth_server.dto.auth_dto.LoginResponse;
+import org.serwin.auth_server.dto.auth_dto.MfaVerifyRequest;
+import org.serwin.auth_server.dto.auth_dto.RegisterRequest;
+import org.serwin.auth_server.dto.auth_dto.ResetPasswordRequest;
+import org.serwin.auth_server.dto.auth_dto.UserDto;
+import org.serwin.auth_server.dto.events_dto.TenantCreatedEvent;
 import org.serwin.auth_server.entities.PasswordResetToken;
 import org.serwin.auth_server.entities.User;
 import org.serwin.auth_server.enums.Role;
+import org.serwin.auth_server.enums.BillingCycle;
+import org.serwin.auth_server.messaging.NatsService;
 import org.serwin.auth_server.repository.PasswordResetTokenRepository;
 import org.serwin.auth_server.repository.UserRepository;
+import org.serwin.auth_server.util.HeaderUtils;
 import org.serwin.auth_server.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -35,10 +46,16 @@ public class AuthService {
     private final NatsService natsService;
 
     @Value("${app.email-verification-enabled:true}")
-    private String emailVerificationEnabled;
+    private String emailVerificationEnabled = "true";
 
     @Value("${spring.profiles.active}")
     private String activeProfile;
+    @Value("${jwt.secret:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}")
+    private String secret;
+
+
+    @Value("${nats.prefix}")
+    private String natsPrefix;
 
     public LoginResponse register(RegisterRequest request) {
         log.debug("Processing registration for email: {}", request.getEmail());
@@ -61,7 +78,10 @@ public class AuthService {
 
         if(request.getEmail().contains("@serwin.com")){
             user.setRole(Role.ADMIN);
-        }else{
+        }else if("web-gamelift".equals(HeaderUtils.getHeader("X-Request-Source"))){
+            user.setRole(Role.GAMER);
+        }
+        else{
             user.setRole(Role.USER);
         }
 
@@ -70,7 +90,12 @@ public class AuthService {
         user.setMfaEnabled(false);
         user.setEmailVerified(false);
         user.setVerificationToken(verificationToken);
-
+        user.setId(UUID.randomUUID());
+        BillingCycle billingCycle = request.getBillingCycle() == null
+                ? BillingCycle.WEEKLY
+                : request.getBillingCycle();
+        user.setBillingCycle(billingCycle);
+        user.setNextBillingAt(billingCycle.nextAfter(java.time.LocalDateTime.now()));
         userRepository.save(user);
         log.info("User (Tenant) created successfully with email: {}", request.getEmail());
 
@@ -86,7 +111,7 @@ public class AuthService {
                     .build();
  
             // 2. Publish UserRegistered event (standard/example)
-            natsService.publish("user", "registered", Map.of(
+            natsService.publish(String.format("%s.auth.user.registered", natsPrefix), Map.of(
                     "tenant_name", user.getEmail().split("@")[0],
                     "tenant_email", user.getEmail(),
                     "tenant_id", user.getId().toString(),
@@ -117,6 +142,7 @@ public class AuthService {
         response.setToken(token);
         response.setEmail(user.getEmail());
         response.setMfaEnabled(false);
+        response.setBillingCycle(billingCycle.name());
         response.setMessage("Registration successful. Please check your email to verify your account.");
         return response;
     }
@@ -141,6 +167,7 @@ public class AuthService {
             response.setEmail(user.getEmail());
             response.setMfaEnabled(true);
             response.setMfaRequired(true);
+            response.setBillingEnabled(user.isBillingVerified());
             response.setMessage("MFA verification required");
             return response;
         }
@@ -151,7 +178,9 @@ public class AuthService {
         LoginResponse response = new LoginResponse();
         response.setToken(token);
         response.setEmail(user.getEmail());
+        response.setRole(user.getRole());
         response.setMfaEnabled(false);
+        response.setBillingCycle(user.getBillingCycle().name());
         response.setMessage("Login successful");
         return response;
     }
@@ -365,6 +394,7 @@ public class AuthService {
             throw new RuntimeException("Email already verified");
         }
 
+
         // Generate new verification token
         String verificationToken = UUID.randomUUID().toString();
         user.setVerificationToken(verificationToken);
@@ -397,11 +427,47 @@ public class AuthService {
         userDto.setMfaEnabled(user.isMfaEnabled());
         userDto.setEmailVerified(user.isEmailVerified());
         userDto.setCreatedAt(user.getCreatedAt());
+        userDto.setBillingCycle(user.getBillingCycle().name());
+
 
         // ✅ Only include verification code if NOT verified
         if (!user.isEmailVerified()) {
             userDto.setVerificationToken(user.getVerificationToken());
         }
+
+        if(user.isBillingVerified()){
+            userDto.setBillingEnabled(true);    
+        }
+
+
+
+        return userDto;
+    }
+
+        public UserDto getCurrentUserByid(UUID id) {
+        log.debug("Fetching user details for: {}", id);
+
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> {
+                    log.error("User not found when fetching current user: {}", id);
+                    return new RuntimeException("User not found");
+                });
+
+        UserDto userDto = new UserDto();
+        userDto.setId(user.getId());
+        userDto.setEmail(user.getEmail());
+        userDto.setMfaEnabled(user.isMfaEnabled());
+        userDto.setEmailVerified(user.isEmailVerified());
+        userDto.setRole(user.getRole().toString());
+        userDto.setCreatedAt(user.getCreatedAt());
+        userDto.setBillingCycle(user.getBillingCycle().name());
+
+
+        // ✅ Only include verification code if NOT verified
+        if (!user.isEmailVerified()) {
+            userDto.setVerificationToken(user.getVerificationToken());
+        }
+
 
         return userDto;
     }

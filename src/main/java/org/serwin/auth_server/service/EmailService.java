@@ -1,36 +1,147 @@
 package org.serwin.auth_server.service;
 
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 @Service
-@RequiredArgsConstructor
-@Slf4j
 public class EmailService {
 
-    private final JavaMailSender mailSender;
+    private static final Logger log = LoggerFactory.getLogger(EmailService.class);
+    private static final String MAILJET_URL = "https://api.mailjet.com/v3.1/send";
 
-    @Value("${spring.mail.username}")
-    private String fromEmail;
+    @Value("${mailjet.api-key}")
+    private String apiKey;          // public key
 
-    @Value("${app.frontend.url:http://localhost:5173}")
+    @Value("${mailjet.secret-key}")
+    private String secretKey;       // private key
+
+    @Value("${mailjet.from-email}")
+    private String fromEmail;       // must be a validated sender in Mailjet
+
+    @Value("${mailjet.from-name:SERWIN}")
+    private String fromName;
+
+    @Value("${mailjet.frontend-url:http://localhost:5173}")
     private String frontendUrl;
+
+    private final ObjectMapper mapper = new ObjectMapper();
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
+
+    // ------------------------------------------------------------------
+    // Public API (same signatures as before)
+    // ------------------------------------------------------------------
 
     public void sendVerificationEmail(String toEmail, String verificationToken) {
         log.debug("Preparing verification email for: {}", toEmail);
         String verificationLink = frontendUrl + "/verify-email?token=" + verificationToken;
         String subject = "SERWIN - Email Verification Required";
         String htmlContent = getEmailVerificationTemplate(toEmail, verificationLink);
-        sendHtmlEmail(toEmail, subject, htmlContent);
+        sendMailjetEmail(toEmail, subject, htmlContent);
     }
 
-    private String getEmailVerificationTemplate(String email, String verificationLink) {
+    public void sendPasswordResetEmail(String toEmail, String resetToken) {
+        log.debug("Preparing password reset email for: {}", toEmail);
+        String resetLink = frontendUrl + "/auth/reset-password?token=" + resetToken;
+        String subject = "SERWIN - Password Reset Request";
+        String htmlContent = getPasswordResetTemplate(toEmail, resetLink);
+        sendMailjetEmail(toEmail, subject, htmlContent);
+    }
+
+    /**
+     * Sends an email via Mailjet. Returns the Mailjet MessageID.
+     */
+    public String sendMailjetEmail(String toEmail, String subject, String htmlContent) {
+        try {
+            Map<String, Object> message = new LinkedHashMap<>();
+            message.put("From", Map.of("Email", fromEmail, "Name", fromName));
+            message.put("To", List.of(Map.of("Email", toEmail)));
+            message.put("Subject", subject.replaceAll("[\\r\\n]+", " "));
+            message.put("TextPart", htmlToText(htmlContent));
+            message.put("HTMLPart", htmlContent);
+
+            String body = mapper.writeValueAsString(Map.of("Messages", List.of(message)));
+            return send(body);
+
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Failed to send email to: {} - Subject: {}", toEmail, subject, e);
+            throw new RuntimeException("Failed to send email: " + e, e);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Mailjet transport
+    // ------------------------------------------------------------------
+
+    private String send(String body) throws Exception {
+        String credentials = Base64.getEncoder()
+                .encodeToString((apiKey + ":" + secretKey).getBytes(StandardCharsets.UTF_8));
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(MAILJET_URL))
+                .timeout(Duration.ofSeconds(30))
+                .header("Authorization", "Basic " + credentials)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+
+        HttpResponse<String> response =
+                httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+        int status = response.statusCode();
+        JsonNode json = mapper.readTree(response.body());
+
+        if (status == 200) {
+            JsonNode msg = json.path("Messages").path(0);
+            if ("success".equalsIgnoreCase(msg.path("Status").asText())) {
+                String messageId = msg.path("To").path(0).path("MessageID").asText();
+                log.info("Email sent via Mailjet, MessageID={}", messageId);
+                return messageId;
+            }
+        }
+
+        // 4xx/5xx or a per-message error: the details are in the body
+        log.error("Mailjet error {}: {}", status, response.body());
+        throw new RuntimeException("Mailjet returned HTTP " + status + ": " + response.body());
+    }
+
+    /** Crude plain-text fallback for the TextPart. */
+    private String htmlToText(String html) {
+        return html
+                .replaceAll("(?is)<(head|style)[^>]*>.*?</\\1>", "")
+                .replaceAll("(?is)<a[^>]*href=\"([^\"]*)\"[^>]*>(.*?)</a>", "$2 ($1)")
+                .replaceAll("(?i)</(p|div|h1)>", "\n")
+                .replaceAll("<[^>]+>", "")
+                .replace("&copy;", "(c)")
+                .replaceAll("[ \\t]+", " ")
+                .replaceAll("\\n\\s*\\n+", "\n\n")
+                .trim();
+    }
+
+    // ------------------------------------------------------------------
+    // HTML templates: keep your existing getEmailVerificationTemplate(...)
+    // and getPasswordResetTemplate(...) methods here, unchanged.
+    // ------------------------------------------------------------------
+
+        private String getEmailVerificationTemplate(String email, String verificationLink) {
         return """
             <!DOCTYPE html>
             <html>
@@ -61,14 +172,6 @@ public class EmailService {
             </body>
             </html>
             """.formatted(email, verificationLink);
-    }
-
-    public void sendPasswordResetEmail(String toEmail, String resetToken) {
-        log.debug("Preparing password reset email for: {}", toEmail);
-        String resetLink = frontendUrl + "/reset-password?token=" + resetToken;
-        String subject = "SERWIN - Password Reset Request";
-        String htmlContent = getPasswordResetTemplate(toEmail, resetLink);
-        sendHtmlEmail(toEmail, subject, htmlContent);
     }
 
     private String getPasswordResetTemplate(String email, String resetLink) {
@@ -103,24 +206,4 @@ public class EmailService {
             </html>
             """.formatted(email, resetLink);
     }
-
-    public void sendHtmlEmail(String toEmail, String subject, String htmlContent) {
-        try {
-            log.debug("Sending email to: {} with subject: {}", toEmail, subject);
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-
-            helper.setFrom(fromEmail);
-            helper.setTo(toEmail);
-            helper.setSubject(subject);
-            helper.setText(htmlContent, true);
-
-            mailSender.send(message);
-            log.info("Email sent successfully to: {} - Subject: {}", toEmail, subject);
-        } catch (MessagingException e) {
-            log.error("Failed to send email to: {} - Subject: {} - Error: {}", toEmail, subject, e.getMessage(), e);
-            throw new RuntimeException("Failed to send email: " + e.getMessage(), e);
-        }
-    }
-
 }

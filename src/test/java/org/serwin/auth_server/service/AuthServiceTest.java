@@ -9,13 +9,21 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.serwin.auth_server.dto.*;
+import org.serwin.auth_server.dto.auth_dto.ForgotPasswordRequest;
+import org.serwin.auth_server.dto.auth_dto.LoginRequest;
+import org.serwin.auth_server.dto.auth_dto.LoginResponse;
+import org.serwin.auth_server.dto.auth_dto.MfaVerifyRequest;
+import org.serwin.auth_server.dto.auth_dto.RegisterRequest;
+import org.serwin.auth_server.dto.auth_dto.ResetPasswordRequest;
+import org.serwin.auth_server.dto.auth_dto.UserDto;
 import org.serwin.auth_server.entities.PasswordResetToken;
 import org.serwin.auth_server.entities.User;
+import org.serwin.auth_server.messaging.NatsService;
 import org.serwin.auth_server.repository.PasswordResetTokenRepository;
 import org.serwin.auth_server.repository.UserRepository;
 import org.serwin.auth_server.util.JwtUtil;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
 import java.util.List;
@@ -50,6 +58,7 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
+        ReflectionTestUtils.setField(authService, "natsPrefix", "test.v1");
         baseUser = new User();
         baseUser.setId(UUID.randomUUID());
         baseUser.setEmail(EMAIL);
@@ -124,6 +133,8 @@ class AuthServiceTest {
             assertThat(saved.isEmailVerified()).isFalse();
             assertThat(saved.isMfaEnabled()).isFalse();
             assertThat(saved.getVerificationToken()).isNotNull().isNotBlank();
+            assertThat(saved.getBillingCycle()).isEqualTo(org.serwin.auth_server.enums.BillingCycle.WEEKLY);
+            assertThat(saved.getNextBillingAt()).isNotNull();
         }
 
         @Test
@@ -148,8 +159,7 @@ class AuthServiceTest {
             authService.register(registerRequest(EMAIL, PASSWORD, PASSWORD));
 
             verify(natsService).publish(
-                    eq("user"),
-                    eq("registered"),
+                    eq("test.v1.auth.user.registered"),
                     argThat(payload -> {
                         @SuppressWarnings("unchecked")
                         var map = (Map<String, Object>) payload;
@@ -181,7 +191,7 @@ class AuthServiceTest {
             when(jwtUtil.generateToken(any(), any(), any())).thenReturn("token");
             stubUserSave();
             doThrow(new RuntimeException("NATS down"))
-                    .when(natsService).publish(any(), any(), any());
+                    .when(natsService).publish(any(),  any());
 
             assertDoesNotThrow(() -> authService.register(registerRequest(EMAIL, PASSWORD, PASSWORD)));
         }

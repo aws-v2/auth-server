@@ -147,11 +147,11 @@ class EmailServiceTest {
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
-    // sendHtmlEmail
+    // sendMailjetEmail
     // ═══════════════════════════════════════════════════════════════════════════
 
     @Nested
-    class SendHtmlEmail {
+    class sendMailjetEmail {
 
         @BeforeEach
         void stubMimeMessage() {
@@ -160,14 +160,14 @@ class EmailServiceTest {
 
         @Test
         void success_sendsMessage() {
-            emailService.sendHtmlEmail(RECIPIENT, "Test Subject", "<p>Hello</p>");
+            emailService.sendMailjetEmail(RECIPIENT, "Test Subject", "<p>Hello</p>");
 
             verify(mailSender).send(any(MimeMessage.class));
         }
 
         @Test
         void success_createsMimeMessageBeforeSending() {
-            emailService.sendHtmlEmail(RECIPIENT, "Subject", "<p>Body</p>");
+            emailService.sendMailjetEmail(RECIPIENT, "Subject", "<p>Body</p>");
 
             // createMimeMessage must be called before send
             var inOrder = inOrder(mailSender);
@@ -185,7 +185,7 @@ class EmailServiceTest {
             when(mailSender.createMimeMessage()).thenReturn(brokenMessage);
 
             assertThatThrownBy(() ->
-                    emailService.sendHtmlEmail(RECIPIENT, "Subject", "<p>Body</p>"))
+                    emailService.sendMailjetEmail(RECIPIENT, "Subject", "<p>Body</p>"))
                     .isInstanceOf(RuntimeException.class)
                     .hasMessageContaining("Failed to send email");
         }
@@ -196,13 +196,13 @@ class EmailServiceTest {
             doThrow(cause).when(mailSender).send(any(MimeMessage.class));
 
             assertThatThrownBy(() ->
-                    emailService.sendHtmlEmail(RECIPIENT, "Subject", "<p>Body</p>"))
+                    emailService.sendMailjetEmail(RECIPIENT, "Subject", "<p>Body</p>"))
                     .isInstanceOf(RuntimeException.class);
         }
 
         @Test
         void emptyHtmlContent_doesNotPreventSend() {
-            emailService.sendHtmlEmail(RECIPIENT, "Subject", "");
+            emailService.sendMailjetEmail(RECIPIENT, "Subject", "");
 
             verify(mailSender).send(any(MimeMessage.class));
         }
@@ -211,16 +211,16 @@ class EmailServiceTest {
         void longHtmlContent_doesNotPreventSend() {
             String largeHtml = "<p>" + "A".repeat(50_000) + "</p>";
 
-            emailService.sendHtmlEmail(RECIPIENT, "Subject", largeHtml);
+            emailService.sendMailjetEmail(RECIPIENT, "Subject", largeHtml);
 
             verify(mailSender).send(any(MimeMessage.class));
         }
 
         @Test
         void multipleCallsWithDifferentRecipients_eachSendsOnce() {
-            emailService.sendHtmlEmail("alpha@example.com", "Sub", "<p>1</p>");
-            emailService.sendHtmlEmail("beta@example.com", "Sub", "<p>2</p>");
-            emailService.sendHtmlEmail(RECIPIENT, "Sub", "<p>3</p>");
+            emailService.sendMailjetEmail("alpha@example.com", "Sub", "<p>1</p>");
+            emailService.sendMailjetEmail("beta@example.com", "Sub", "<p>2</p>");
+            emailService.sendMailjetEmail(RECIPIENT, "Sub", "<p>3</p>");
 
             verify(mailSender, times(3)).send(any(MimeMessage.class));
         }
