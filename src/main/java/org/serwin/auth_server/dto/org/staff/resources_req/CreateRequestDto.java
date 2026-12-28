@@ -1,4 +1,5 @@
-package org.serwin.auth_server.dto.org.resources_req;
+package org.serwin.auth_server.dto.org.staff.resources_req;
+
 import org.serwin.auth_server.entities.org.resources_req.RequestType;
 
 import jakarta.validation.constraints.*;

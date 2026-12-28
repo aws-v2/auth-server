@@ -2,8 +2,8 @@ package org.serwin.auth_server.service.org.resources_req;
 
 import java.util.List;
 
-import org.serwin.auth_server.dto.org.resources_req.CreateRequestDto;
-import org.serwin.auth_server.dto.org.resources_req.ResourceRequestDto;
+import org.serwin.auth_server.dto.org.staff.resources_req.CreateRequestDto;
+import org.serwin.auth_server.dto.org.staff.resources_req.ResourceRequestDto;
 import org.serwin.auth_server.entities.org.resources_req.RequestStatus;
 import org.serwin.auth_server.entities.org.resources_req.ResourceRequest;
 import org.serwin.auth_server.repository.org.resources_req.ResourceRequestRepository;

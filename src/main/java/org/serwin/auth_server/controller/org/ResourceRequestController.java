@@ -5,8 +5,8 @@ import java.security.Principal;
 import java.util.List;
 import java.util.Map;
 
-import org.serwin.auth_server.dto.org.resources_req.CreateRequestDto;
-import org.serwin.auth_server.dto.org.resources_req.ResourceRequestDto;
+import org.serwin.auth_server.dto.org.staff.resources_req.CreateRequestDto;
+import org.serwin.auth_server.dto.org.staff.resources_req.ResourceRequestDto;
 import org.serwin.auth_server.service.org.resources_req.ResourceRequestService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
