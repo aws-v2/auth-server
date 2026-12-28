@@ -128,7 +128,13 @@ scheduled:
     cron: "0 0 * * * *" # Every hour
 
 
-
+serwin:
+  base-url:
+    ec2: ${PROD_SERWIN_EC2_BASE_URL:http://localhost:8080/api/v1/ec2}
+    rds: ${PROD_SERWIN_RDS_BASE_URL:http://localhost:8080/api/v1/rds}
+    s3: ${PROD_SERWIN_S3_BASE_URL:http://localhost:8080/api/v1/s3}
+    lambda: ${PROD_SERWIN_LAMBDA_BASE_URL:http://localhost:8080/api/v1/lambda}
+    sgm: ${PROD_SERWIN_SGM_BASE_URL:http://localhost:8080/api/v1/llm}
 
  
 

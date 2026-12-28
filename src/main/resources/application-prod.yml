@@ -81,6 +81,13 @@ eureka:
     lease-expiration-duration-in-seconds: 90
 
 
+serwin:
+  base-url:
+    ec2: ${PROD_SERWIN_EC2_BASE_URL:http://localhost:8080/api/v1/ec2}
+    rds: ${PROD_SERWIN_EC2_BASE_URL:http://localhost:8080/api/v1/rds}
+    s3: ${PROD_SERWIN_EC2_BASE_URL:http://localhost:8080/api/v1/s3}
+    lambda: ${PROD_SERWIN_EC2_BASE_URL:http://localhost:8080/api/v1/lambda}
+    sgm: ${PROD_SERWIN_EC2_BASE_URL:http://localhost:8080/api/v1/llm}
 management:
   endpoints:
     web:

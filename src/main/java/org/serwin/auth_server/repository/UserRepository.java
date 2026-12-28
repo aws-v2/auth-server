@@ -16,6 +16,8 @@ import org.springframework.data.repository.query.Param;
 @Repository
 public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByEmail(String email);
+    @Query("select u from User u where lower(u.email) = lower(:email)")
+    Optional<User> findByEmailIgnoreCase(@Param("email") String email);
     Optional<User> findById(UUID id);
     boolean existsByEmail(String email);
     List<User> findByNextBillingAtLessThanEqualAndRoleNot(LocalDateTime dueAt, Role excludedRole);

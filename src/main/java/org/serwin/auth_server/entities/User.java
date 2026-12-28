@@ -15,7 +15,13 @@ import org.serwin.auth_server.enums.Role;
 import org.serwin.auth_server.enums.BillingCycle;
 
 @Entity
-@Table(name = "users")
+@Table(
+        name = "users",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uq_users_personal_account_id",
+                columnNames = "personal_account_id"
+        )
+)
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -42,6 +48,12 @@ private String email;
 
     @Column(name = "email_verified")
     private boolean emailVerified = false;
+
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
+    @Column(name = "personal_account_id")
+    private UUID personalAccountId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "role")

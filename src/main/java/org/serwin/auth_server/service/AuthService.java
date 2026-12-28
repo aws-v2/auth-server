@@ -96,6 +96,10 @@ public class AuthService {
                 : request.getBillingCycle();
         user.setBillingCycle(billingCycle);
         user.setNextBillingAt(billingCycle.nextAfter(java.time.LocalDateTime.now()));
+        // TODO(organization-accounts): create a PERSONAL account and OWNER membership for this user.
+        // SystemUserInitializer also remains without an account until that work is implemented.
+        
+        
         userRepository.save(user);
         log.info("User (Tenant) created successfully with email: {}", request.getEmail());
 
