@@ -17,6 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 @Service
 public class EmailService {
@@ -63,7 +64,13 @@ public class EmailService {
         String htmlContent = getPasswordResetTemplate(toEmail, resetLink);
         sendMailjetEmail(toEmail, subject, htmlContent);
     }
-
+public void sendInvitationEmail(String toEmail, String orgName, String token) {
+    String link = frontendUrl + "/accept-invite?token=" + token;
+    String html = "<p>You have been invited to join <b>" + HtmlUtils.htmlEscape(orgName)
+            + "</b> on SERWIN.</p><p><a href=\"" + link + "\">Accept the invitation and create your password</a></p>"
+            + "<p>This link expires in 7 days.</p>";
+    sendMailjetEmail(toEmail, "SERWIN - You have been invited", html);
+}
     /**
      * Sends an email via Mailjet. Returns the Mailjet MessageID.
      */

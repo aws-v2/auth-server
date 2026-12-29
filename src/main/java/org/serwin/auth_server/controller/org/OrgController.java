@@ -4,12 +4,16 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import org.serwin.auth_server.dto.org.admin.members.AcceptInvitationRequest;
 import org.serwin.auth_server.dto.org.admin.members.AdminOrgMembershipResponse;
+import org.serwin.auth_server.dto.org.admin.members.FounderInvitationRequest;
+import org.serwin.auth_server.dto.org.admin.members.InvitationResponse;
 import org.serwin.auth_server.dto.org.staff.overview.MyDashboardResponse;
 import org.serwin.auth_server.dto.org.staff.profile.OrgMembershipResponse;
 import org.serwin.auth_server.entities.User;
 import org.serwin.auth_server.repository.UserRepository;
 import org.serwin.auth_server.service.org.OrgService;
+import org.serwin.auth_server.service.org.admin.InvitationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -18,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.CacheControl;
@@ -25,6 +30,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.serwin.auth_server.service.org.staff.MyDashboardService;
 
+import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,7 +43,9 @@ public class OrgController {
     private final OrgService orgService;
     private final UserRepository userRepository;
 private final MyDashboardService myDashboardService;
+ private final InvitationService service;
 
+  
 
     @GetMapping
     public ResponseEntity<List<AdminOrgMembershipResponse>> listOrganizations(
@@ -96,4 +104,23 @@ public ResponseEntity<MyDashboardResponse> getMyDashboard(
             .cacheControl(CacheControl.noStore())   // personal data, never cache
             .body(myDashboardService.getMyDashboard(userId, organizationId));
 }
+
+
+
+
+
+
+    @PostMapping("/{orgId}/invitations")
+    @ResponseStatus(HttpStatus.CREATED)
+    public InvitationResponse invite(@PathVariable("orgId") String orgId,
+                                     @Valid @RequestBody FounderInvitationRequest body, Principal admin) {
+        return service.invite(orgId, admin.getName(), body.email());
+    }
+
+    // Public: the invited person is not signed in yet
+    @PostMapping("/invitations/accept")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void accept(@Valid @RequestBody AcceptInvitationRequest body) {
+        service.accept(body);
+    }
 }

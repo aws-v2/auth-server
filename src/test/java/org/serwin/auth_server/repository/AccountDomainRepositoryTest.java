@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.serwin.auth_server.dto.org.admin.members.AdminOrgMembershipResponse;
 // import org.serwin.auth_server.dto.org.OrgMembershipResponse;
 import org.serwin.auth_server.entities.User;
-import org.serwin.auth_server.entities.org.Invitation;
+import org.serwin.auth_server.entities.org.OrgInvitation;
 import org.serwin.auth_server.entities.org.Membership;
 import org.serwin.auth_server.entities.org.Organization;
 import org.serwin.auth_server.enums.InvitationStatus;
@@ -67,7 +67,7 @@ class AccountDomainRepositoryTest {
                 .isEqualTo(1);
 
         String tokenHash = "f".repeat(64);
-        Invitation invitation = Invitation.builder()
+        OrgInvitation invitation = OrgInvitation.builder()
                 .id(UUID.randomUUID())
                 .accountId(accountId)
                 .email("invitee@example.com")

@@ -30,7 +30,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Invitation {
+public class OrgInvitation {
 
     @Id
     private UUID id;
@@ -68,6 +68,12 @@ public class Invitation {
 
     @Column(name = "accepted_at")
     private Instant acceptedAt;
+
+    @Column(name = "organization_id")
+    private UUID organizationId;
+
+ 
+
 
     @PrePersist
     protected void onCreate() {

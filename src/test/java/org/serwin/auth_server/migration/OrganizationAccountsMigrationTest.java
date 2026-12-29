@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.serwin.auth_server.entities.Account;
 import org.serwin.auth_server.entities.User;
-import org.serwin.auth_server.entities.org.Invitation;
+import org.serwin.auth_server.entities.org.OrgInvitation;
 import org.serwin.auth_server.entities.org.Membership;
 import org.serwin.auth_server.entities.org.Organization;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -162,7 +162,7 @@ class OrganizationAccountsMigrationTest {
                     .addAnnotatedClass(Account.class)
                     .addAnnotatedClass(Organization.class)
                     .addAnnotatedClass(Membership.class)
-                    .addAnnotatedClass(Invitation.class);
+                    .addAnnotatedClass(OrgInvitation.class);
             try (SessionFactory ignored = metadataSources.buildMetadata().buildSessionFactory()) {
                 assertThat(accountSchemaSnapshot()).isEqualTo(before);
             }
