@@ -67,7 +67,11 @@ private String email;
 
     @Column(name = "created_at")
     private java.time.LocalDateTime createdAt;
+@Column(name = "full_name")
+private String fullName;
 
+@Column(name = "username")
+private String userName;
     @PrePersist
     protected void onCreate() {
         createdAt = java.time.LocalDateTime.now();
