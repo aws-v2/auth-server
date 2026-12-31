@@ -20,4 +20,9 @@ public interface OrgMembershipRepository extends JpaRepository<OrgMembership, UU
     List<OrgMembership> findAllByOrganizationId(UUID organizationId);
 
     List<OrgMembership> findAllByUserId(UUID userId);
+
+    Optional<OrgMembership> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+boolean existsByOrganizationIdAndUserIdAndStatusAndRoleIn(
+        UUID organizationId, UUID userId, MemberStatus status, Collection<MembershipRole> roles);
 }
